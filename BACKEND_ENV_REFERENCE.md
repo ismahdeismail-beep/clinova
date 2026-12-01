@@ -29,10 +29,20 @@
 | `RATE_LIMIT_ENABLED`   | `false` | Enable sliding-window rate limiting on `/api/*`.                                                                              |
 | `RATE_LIMIT_WINDOW_MS` | `60000` | Window size.                                                                                                                  |
 | `RATE_LIMIT_MAX`       | `300`   | Max requests per IP per window.                                                                                               |
-| `API_REQUIRE_AUTH`     | `false` | Require `Authorization: Bearer <API_SHARED_SECRET>` on `/api/*`.                                                              |
-| `API_SHARED_SECRET`    | `""`    | Shared secret for the bearer check.                                                                                           |
+| `API_REQUIRE_AUTH`     | `false` | Require a bearer credential on non-exempt `/api/*` routes; accepts the shared secret OR a valid Firebase ID token.            |
+| `API_SHARED_SECRET`    | `""`    | Shared secret for the bearer check (service-to-service).                                                                      |
 | `ADMIN_API_SECRET`     | `""`    | Requires `x-admin-secret` on `/api/admin/*`; leave unset while the browser admin UI sends no header.                          |
 | `PUSH_CRON_SECRET`     | `""`    | Protects `GET/POST /api/push/daily`; Vercel Cron is allowed by its `vercel-cron` UA, manual callers via `?secret=` or bearer. |
+
+When `API_REQUIRE_AUTH=true`, `src/server/apiAuth.ts` exempts public reads and
+self-authenticating/browser-facing prefixes: `/api/health`, `/api/ready`,
+`/api/whatsapp`, `/api/push`, `/api/notifications`, `/api/images`, `/api/drugs`,
+`/api/gemini`, `/api/ai`, `/api/library`, and `/api/admin/images`. These are
+tokenless SPA paths or routes that verify their own Firebase token/signature;
+protecting them further requires attaching tokens in the client first. All other
+`/api` routes accept `Authorization: Bearer <API_SHARED_SECRET>` or a Firebase
+ID token verified through Google `accounts:lookup` (the same verifier used by
+push and profile routes).
 
 ## Knowledge graph sync
 

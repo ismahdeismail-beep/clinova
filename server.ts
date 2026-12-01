@@ -35,6 +35,7 @@ import {
   lookupFirebaseIdentity,
   upsertFirebaseProfile,
 } from './src/server/firebaseAuth.js';
+import { isApiAuthExempt } from './src/server/apiAuth.js';
 import webpush from 'web-push';
 import * as Sentry from '@sentry/node';
 import { getImagesForDrug, searchImages, getImageStats, getMissingDrugs, verifyImage, deleteImage } from './src/services/crawler/drugImageService.js';
@@ -171,13 +172,18 @@ function rateLimit(req: any, res: any, next: any) {
   next();
 }
 
-function requireAuth(req: any, res: any, next: any) {
+async function requireAuth(req: any, res: any, next: any) {
   if (!API_REQUIRE_AUTH) return next();
-  // Vercel Cron calls GET with no custom headers; this route authenticates itself.
-  if (String(req.originalUrl || '').split('?')[0] === '/api/push/daily') return next();
+  if (isApiAuthExempt(String(req.originalUrl || req.path || ''))) return next();
   const auth = req.headers['authorization'] || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  if (!token) return res.status(401).json({ error: 'Unauthorized' });
   if (API_SHARED_SECRET && token === API_SHARED_SECRET) return next();
+  try {
+    if (await verifyFirebaseToken(token)) return next();
+  } catch (e) {
+    console.error('[api-auth] Firebase token verification failed:', e);
+  }
   return res.status(401).json({ error: 'Unauthorized' });
 }
 

@@ -86,7 +86,8 @@ Firebase, Supabase, PostgreSQL, Cloudinary, Knowledge Graph, search, auth, stora
 - [x] API protection added (Phase 9 guard, opt-in)
 - [x] Auth authority decided: Firebase is sole authority; Supabase Auth-style policies are dormant (2026-11-27).
 - [x] Vercel push cron `GET`/`POST` mismatch fixed (2026-11-27): `/api/push/daily` accepts both; the global guard exempts this self-authenticated route so `API_REQUIRE_AUTH` will not 401 Vercel's header-less cron call.
-- [ ] Remaining: enable `RATE_LIMIT_ENABLED` in prod (safe), then `API_REQUIRE_AUTH` after the SPA/Firebase-token guard fix; rotate/secure service-role key.
+- [x] API guard updated (2026-12-01): accepts Firebase ID tokens as well as the shared secret, and exempts the tokenless browser/public prefixes listed in `src/server/apiAuth.ts`. `API_REQUIRE_AUTH` is now safe to enable without breaking SPA browsing.
+- [ ] Remaining: enable `RATE_LIMIT_ENABLED` and then `API_REQUIRE_AUTH` in prod (via Vercel), then rotate/secure service-role key. Admin/library write routes remain tokenless; keep `ADMIN_API_SECRET` unset until the browser client attaches tokens.
   - Note: `ADMIN_API_SECRET` guard exists but is unset in prod — all `/api/admin/*` writes (clinical cases, embeddings reindex, jobs, AI gateway) are currently open. Setting it would 403 the browser admin UI.
 
 ### Phase 13 — Performance Optimization ✅ (see BACKEND_AUDIT_REPORT.md)

@@ -1,22 +1,32 @@
-import React, { useState, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
-import { ArrowRight, Download, Pill, Database, Sparkles, ShieldCheck, Factory, Stethoscope } from 'lucide-react';
-import { getDrugClassConfig } from '../data/drugClassColors';
-import { MedicineImageGallery } from './MedicineImageGallery';
-import { getDrugThumbnail } from '../services/drugMonograph.service';
-import { DrugIcon } from './DrugIcon';
-import { DrugIndustryTab } from './DrugIndustryTab';
+import React, { useState, useEffect } from 'react'
+import ReactMarkdown from 'react-markdown'
+import {
+  ArrowRight,
+  Download,
+  Pill,
+  Database,
+  Sparkles,
+  ShieldCheck,
+  Factory,
+  Stethoscope,
+} from 'lucide-react'
+import { getDrugClassConfig } from '../data/drugClassColors'
+import { MedicineImageGallery } from './MedicineImageGallery'
+import { getDrugThumbnail } from '../services/drugMonograph.service'
+import { DrugIcon } from './DrugIcon'
+import { DrugIndustryTab } from './DrugIndustryTab'
 
 interface DrugMonographViewProps {
-  content: string;
-  drugName: string;
-  genericName?: string;
-  drugClass?: string;
-  isSeeded: boolean;
-  drugId?: string;
-  onBack: () => void;
-  onPin: () => void;
-  saveButton?: React.ReactNode;
+  content: string
+  drugName: string
+  genericName?: string
+  drugClass?: string
+  isSeeded: boolean
+  drugId?: string
+  thumbnailUrl?: string
+  onBack: () => void
+  onPin: () => void
+  saveButton?: React.ReactNode
 }
 
 /**
@@ -31,39 +41,39 @@ export function DrugMonographView({
   drugClass,
   isSeeded,
   drugId,
+  thumbnailUrl,
   onBack,
   onPin,
   saveButton,
 }: DrugMonographViewProps) {
   // Strip a leading "# Title" so the header card doesn't duplicate the drug name.
-  const body = content.replace(/^#\s+.*\n+/, '').trim();
-  const classConfig = drugClass ? getDrugClassConfig(drugClass) : null;
-  const [thumb, setThumb] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'clinical' | 'industry'>('clinical');
+  const body = content.replace(/^#\s+.*\n+/, '').trim()
+  const classConfig = drugClass ? getDrugClassConfig(drugClass) : null
+  const [thumb, setThumb] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<'clinical' | 'industry'>('clinical')
 
   // 3D-first thumbnail for the header icon (session-cached in the service).
   useEffect(() => {
-    let on = true;
-    if (drugId) {
+    let on = true
+    setThumb(thumbnailUrl || null)
+    if (!thumbnailUrl && drugId) {
       getDrugThumbnail(drugId).then((u) => {
-        if (on) setThumb(u);
-      });
-    } else {
-      setThumb(null);
+        if (on) setThumb(u)
+      })
     }
     return () => {
-      on = false;
-    };
-  }, [drugId]);
+      on = false
+    }
+  }, [drugId, thumbnailUrl])
 
   return (
     <div className="bg-[var(--surface)] rounded-2xl border border-[var(--border)] shadow-sm overflow-hidden animate-in fade-in duration-300">
       {/* ── Header ── */}
-      <div className={`relative bg-gradient-to-br ${classConfig ? `from-${classConfig.color}-500/10 to-${classConfig.color}-500/5` : 'from-[var(--primary-container)]/70 to-transparent'} border-b border-[var(--border)] px-4 sm:px-6 md:px-8 py-4 sm:py-5`}>
+      <div
+        className={`relative bg-gradient-to-br ${classConfig ? `from-${classConfig.color}-500/10 to-${classConfig.color}-500/5` : 'from-[var(--primary-container)]/70 to-transparent'} border-b border-[var(--border)] px-4 sm:px-6 md:px-8 py-4 sm:py-5`}
+      >
         {/* Color accent bar */}
-        {classConfig && (
-          <div className={`absolute top-0 left-0 right-0 h-1 ${classConfig.bar}`} />
-        )}
+        {classConfig && <div className={`absolute top-0 left-0 right-0 h-1 ${classConfig.bar}`} />}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="flex items-start gap-4 min-w-0">
             {thumb ? (
@@ -83,7 +93,9 @@ export function DrugMonographView({
                 </p>
               )}
               {drugClass && classConfig && (
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold mt-2 pointer-events-none border ${classConfig.badge} ${classConfig.border}`}>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold mt-2 pointer-events-none border ${classConfig.badge} ${classConfig.border}`}
+                >
                   <Pill size={13} />
                   {classConfig.subtitle && (
                     <span className="opacity-70">{classConfig.subtitle}</span>
@@ -169,102 +181,105 @@ export function DrugMonographView({
 
       {/* ── Body ── */}
       {activeTab === 'clinical' ? (
-      <div className="px-4 sm:px-6 md:px-8 py-5">
-        <div className="markdown-body cl-reading max-w-3xl min-w-0">
-          <ReactMarkdown
-            components={{
-              table: ({ children }) => (
-                <div className="overflow-x-auto w-full my-4 rounded-xl border border-[var(--border)] shadow-sm bg-[var(--surface)]">
-                  <table className="w-full text-left border-collapse text-xs sm:text-sm">{children}</table>
-                </div>
-              ),
-              thead: ({ children }) => (
-                <thead className="bg-[var(--surface-dim)] border-b border-[var(--border)]">{children}</thead>
-              ),
-              tbody: ({ children }) => (
-                <tbody className="divide-y divide-[var(--border)]/60">{children}</tbody>
-              ),
-              tr: ({ children }) => (
-                <tr className="hover:bg-[var(--surface-dim)]/40 transition-colors">{children}</tr>
-              ),
-              th: ({ children }) => (
-                <th className="p-3 font-semibold text-[var(--text)] uppercase tracking-wider text-[10px] sm:text-xs bg-[var(--surface-dim)] whitespace-nowrap">
-                  {children}
-                </th>
-              ),
-              td: ({ children }) => (
-                <td className="p-3 text-[var(--text-muted)] leading-normal align-top">{children}</td>
-              ),
-              h2: ({ children }) => (
-                <div className="flex items-center gap-2 mt-5 mb-2.5">
-                  <div className="w-1 h-5 bg-[var(--primary)] rounded-full shrink-0" />
-                  <h2 className="text-base sm:text-lg font-semibold text-[var(--text)] tracking-tight">{children}</h2>
-                </div>
-              ),
-              h3: ({ children }) => (
-                <h3 className="text-sm sm:text-base font-semibold text-[var(--text)] mt-3 mb-2 ml-3 border-l-2 border-[var(--border)] pl-3">
-                  {children}
-                </h3>
-              ),
-              p: ({ children }) => (
-                <p className="text-sm leading-relaxed text-[var(--text-muted)] mb-2.5 last:mb-0">{children}</p>
-              ),
-              ul: ({ children }) => <ul className="space-y-2 mb-4">{children}</ul>,
-              ol: ({ children }) => <ol className="space-y-2 mb-4">{children}</ol>,
-              li: ({ children }) => (
-                <li className="flex items-start gap-2 text-sm leading-relaxed text-[var(--text-muted)]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]/60 mt-2 shrink-0" />
-                  {children}
-                </li>
-              ),
-              strong: ({ children }) => (
-                <strong className="font-semibold text-[var(--text)]">{children}</strong>
-              ),
-              blockquote: ({ children }) => (
-                <div className="cl-panel cl-panel-info my-4">{children}</div>
-              ),
-              code: ({ children }) => (
-                <code className="font-mono text-[0.8rem] bg-[var(--surface-dim)] border border-[var(--border)] px-1 py-0.5 rounded text-[var(--primary)]">
-                  {children}
-                </code>
-              ),
-              a: ({ href, children }) => (
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[var(--primary)] underline underline-offset-2 hover:text-[var(--primary-hover)]"
-                >
-                  {children}
-                </a>
-              ),
-            }}
-          >
-            {body}
-          </ReactMarkdown>
-        </div>
-
-        {/* ── Medicine Image Gallery ── */}
-        {(drugId || genericName || drugName) && (
-          <div className="px-4 sm:px-6 md:px-8 py-4 border-t border-[var(--border)]/60">
-            <MedicineImageGallery
-              drugId={drugId || ''}
-              genericName={genericName || drugName}
-            />
+        <div className="px-4 sm:px-6 md:px-8 py-5">
+          <div className="markdown-body cl-reading max-w-3xl min-w-0">
+            <ReactMarkdown
+              components={{
+                table: ({ children }) => (
+                  <div className="overflow-x-auto w-full my-4 rounded-xl border border-[var(--border)] shadow-sm bg-[var(--surface)]">
+                    <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                      {children}
+                    </table>
+                  </div>
+                ),
+                thead: ({ children }) => (
+                  <thead className="bg-[var(--surface-dim)] border-b border-[var(--border)]">
+                    {children}
+                  </thead>
+                ),
+                tbody: ({ children }) => (
+                  <tbody className="divide-y divide-[var(--border)]/60">{children}</tbody>
+                ),
+                tr: ({ children }) => (
+                  <tr className="hover:bg-[var(--surface-dim)]/40 transition-colors">{children}</tr>
+                ),
+                th: ({ children }) => (
+                  <th className="p-3 font-semibold text-[var(--text)] uppercase tracking-wider text-[10px] sm:text-xs bg-[var(--surface-dim)] whitespace-nowrap">
+                    {children}
+                  </th>
+                ),
+                td: ({ children }) => (
+                  <td className="p-3 text-[var(--text-muted)] leading-normal align-top">
+                    {children}
+                  </td>
+                ),
+                h2: ({ children }) => (
+                  <div className="flex items-center gap-2 mt-5 mb-2.5">
+                    <div className="w-1 h-5 bg-[var(--primary)] rounded-full shrink-0" />
+                    <h2 className="text-base sm:text-lg font-semibold text-[var(--text)] tracking-tight">
+                      {children}
+                    </h2>
+                  </div>
+                ),
+                h3: ({ children }) => (
+                  <h3 className="text-sm sm:text-base font-semibold text-[var(--text)] mt-3 mb-2 ml-3 border-l-2 border-[var(--border)] pl-3">
+                    {children}
+                  </h3>
+                ),
+                p: ({ children }) => (
+                  <p className="text-sm leading-relaxed text-[var(--text-muted)] mb-2.5 last:mb-0">
+                    {children}
+                  </p>
+                ),
+                ul: ({ children }) => <ul className="space-y-2 mb-4">{children}</ul>,
+                ol: ({ children }) => <ol className="space-y-2 mb-4">{children}</ol>,
+                li: ({ children }) => (
+                  <li className="flex items-start gap-2 text-sm leading-relaxed text-[var(--text-muted)]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]/60 mt-2 shrink-0" />
+                    {children}
+                  </li>
+                ),
+                strong: ({ children }) => (
+                  <strong className="font-semibold text-[var(--text)]">{children}</strong>
+                ),
+                blockquote: ({ children }) => (
+                  <div className="cl-panel cl-panel-info my-4">{children}</div>
+                ),
+                code: ({ children }) => (
+                  <code className="font-mono text-[0.8rem] bg-[var(--surface-dim)] border border-[var(--border)] px-1 py-0.5 rounded text-[var(--primary)]">
+                    {children}
+                  </code>
+                ),
+                a: ({ href, children }) => (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[var(--primary)] underline underline-offset-2 hover:text-[var(--primary-hover)]"
+                  >
+                    {children}
+                  </a>
+                ),
+              }}
+            >
+              {body}
+            </ReactMarkdown>
           </div>
-        )}
-      </div>
+
+          {/* ── Medicine Image Gallery ── */}
+          {(drugId || genericName || drugName) && (
+            <div className="px-4 sm:px-6 md:px-8 py-4 border-t border-[var(--border)]/60">
+              <MedicineImageGallery drugId={drugId || ''} genericName={genericName || drugName} />
+            </div>
+          )}
+        </div>
       ) : (
-      /* ── Industry Tab ── */
-      <div className="px-4 sm:px-6 md:px-8 py-5">
-        {drugId && (
-          <DrugIndustryTab
-            drugId={drugId}
-            drugName={drugName}
-            genericName={genericName}
-          />
-        )}
-      </div>
+        /* ── Industry Tab ── */
+        <div className="px-4 sm:px-6 md:px-8 py-5">
+          {drugId && (
+            <DrugIndustryTab drugId={drugId} drugName={drugName} genericName={genericName} />
+          )}
+        </div>
       )}
 
       {/* ── Footer ── */}
@@ -282,5 +297,5 @@ export function DrugMonographView({
         </span>
       </div>
     </div>
-  );
+  )
 }

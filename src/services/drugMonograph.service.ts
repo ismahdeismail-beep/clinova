@@ -378,6 +378,34 @@ export const DrugMonographService = {
       : (STATIC_BY_NAME.get(name.toLowerCase().trim()) ?? null)
   },
 
+  async resolveImageByName(name: string): Promise<{ id: string; thumbnail_url: string } | null> {
+    const key = name.trim()
+    if (!key) return null
+    if (supabase) {
+      const byName = await supabase
+        .from('drug_monographs')
+        .select('id, name, generic_name')
+        .ilike('name', key)
+        .limit(1)
+      let row = byName.data?.[0]
+      if (!row) {
+        const byGeneric = await supabase
+          .from('drug_monographs')
+          .select('id, name, generic_name')
+          .ilike('generic_name', key)
+          .limit(1)
+        row = byGeneric.data?.[0]
+      }
+      if (row) {
+        const thumbs = await loadThumbnails()
+        return { id: row.id, thumbnail_url: thumbs.get(row.id) || '' }
+      }
+    }
+    buildStaticIndex()
+    const staticMatch = STATIC_BY_NAME.get(key.toLowerCase())
+    return staticMatch ? { id: staticMatch.id, thumbnail_url: '' } : null
+  },
+
   async search(query: string): Promise<DrugMonograph[]> {
     const q = query.toLowerCase().trim()
     if (!supabase) return searchStatic(q)

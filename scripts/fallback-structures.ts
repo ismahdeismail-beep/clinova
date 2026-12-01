@@ -18,14 +18,17 @@ const DELAY_MS = 8000
 
 // Reject data charts (DrugStats graphs) and other non-drug imagery that can
 // still name-match the drug ("AlfuzosinHydrochloride_prescriptions_(DrugStats)").
-const CHART_RE = /costs|prescriptions|drugstats|_stats|trends|utilization|expenditure|price|sales|patients|population|epidemiology|resistance/i
+const CHART_RE =
+  /costs|prescriptions|drugstats|_stats|trends|utilization|expenditure|price|sales|patients|population|epidemiology|resistance/i
 // Structure-diagram indicators — preferred over generic matches.
-const STRUCTURE_RE = /structure|skeletal|ball-and-stick|formula|synthesis|3d|\bvdw\b|ball_and_stick/i
+const STRUCTURE_RE =
+  /structure|skeletal|ball-and-stick|formula|synthesis|3d|\bvdw\b|ball_and_stick/i
 
 function isStructureTitle(title: string): boolean {
   if (CHART_RE.test(title)) return false
   // Bare drug-name SVGs ("Quinapril.svg") are structures too.
-  if (title.toLowerCase().endsWith('.svg') && !/chart|graph|map|plot|logo|icon|flag/i.test(title)) return true
+  if (title.toLowerCase().endsWith('.svg') && !/chart|graph|map|plot|logo|icon|flag/i.test(title))
+    return true
   return STRUCTURE_RE.test(title)
 }
 
@@ -80,7 +83,9 @@ async function searchStructures(genericName: string): Promise<StructureHit[]> {
       hits.push({
         imageUrl: ii.url,
         thumbUrl: ii.thumburl || ii.url,
-        pageUrl: ii.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`,
+        pageUrl:
+          ii.descriptionurl ||
+          `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`,
         title,
         author: (ii.extmetadata?.Artist?.value || 'Unknown').toString(),
         license,
@@ -150,6 +155,7 @@ async function main() {
         const { error: insErr } = await admin.from('drug_images').insert(rows)
         if (insErr) throw new Error(`insert: ${insErr.message}`)
         state.crawled_drugs.push(id)
+        state.failed_drugs = state.failed_drugs.filter((x) => x !== id)
         covered++
         console.log(`[ok] ${genericName} +${rows.length} (${rows[0].mime || 'structure'})`)
       } else {
@@ -160,13 +166,13 @@ async function main() {
       console.log(`[err] ${genericName}: ${e.message}`)
     }
 
-    // Always remove from failed_drugs (found or not — nothing else to try here)
-    state.failed_drugs = state.failed_drugs.filter((x) => x !== id)
     saveState(state)
     await sleep(DELAY_MS)
   }
 
-  console.log(`[done] covered=${covered} empty=${empty} crawled_total=${state.crawled_drugs.length} failed_remaining=${state.failed_drugs.length}`)
+  console.log(
+    `[done] covered=${covered} empty=${empty} crawled_total=${state.crawled_drugs.length} failed_remaining=${state.failed_drugs.length}`,
+  )
 }
 
 main().catch((e) => {

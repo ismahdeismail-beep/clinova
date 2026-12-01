@@ -1,10 +1,6 @@
 // Main medicine image crawler — orchestrates search, download, validation, dedup, optimize, upload.
 import { adminSupabase } from '../../server/adminClient'
-import {
-  PROVIDERS,
-  type ProviderResult,
-  isLicenseAccepted,
-} from './providers'
+import { PROVIDERS, type ProviderResult, isLicenseAccepted } from './providers'
 import {
   downloadImage,
   downloadDelay,
@@ -19,8 +15,18 @@ import { kenyanBrandImagesFor } from './kenyanBrandImages'
 import { politeDelay } from './providers'
 
 const DOSAGE_FORMS = [
-  'tablet', 'capsule', 'suspension', 'injection', 'vial', 'inhaler',
-  'cream', 'ointment', 'eye drops', 'syrup', 'powder', 'implant',
+  'tablet',
+  'capsule',
+  'suspension',
+  'injection',
+  'vial',
+  'inhaler',
+  'cream',
+  'ointment',
+  'eye drops',
+  'syrup',
+  'powder',
+  'implant',
 ]
 
 const QUICK_FORMS = ['tablet', 'capsule', 'injection', 'syrup']
@@ -67,27 +73,55 @@ function setidOf(pageUrl: string): string | null {
 // built from clean tokens (letters/numbers only), with Kenyan-market brands
 // first — real-world packaging photos are preferred.
 export function generateSearchQueries(genericName: string, dosageForms?: string[]): string[] {
-  const forms = process.env.CRAWL_NO_FORMS === '1' ? [] : dosageForms?.length ? dosageForms : QUICK_FORMS
+  const forms =
+    process.env.CRAWL_NO_FORMS === '1' ? [] : dosageForms?.length ? dosageForms : QUICK_FORMS
   const queries: string[] = []
   // Salt/ester words (phosphate, sodium, fumarate…) pollute Wikimedia searches
   // ("tedizolid phosphate" hits 0 while "tedizolid" matches). Strip them when
   // building the name query but keep the full name for title-relevance checks.
   const SALT_STOP = new Set([
-    'sodium', 'potassium', 'calcium', 'hydrochloride', 'dihydrochloride',
-    'sulfate', 'sulphate', 'acetate', 'citrate', 'fumarate', 'maleate',
-    'phosphate', 'diphosphate', 'monohydrate', 'dihydrate', 'trihydrate',
-    'proxetil', 'oxide', 'tartrate', 'succinate', 'carbonate', 'nitrate',
-    'mesylate', 'tosylate', 'isethionate', 'tromethamine', 'meglumine', 'medocaril',
-    'embonate', 'pamoate', 'bromide',
+    'sodium',
+    'potassium',
+    'calcium',
+    'hydrochloride',
+    'dihydrochloride',
+    'sulfate',
+    'sulphate',
+    'acetate',
+    'citrate',
+    'fumarate',
+    'maleate',
+    'phosphate',
+    'diphosphate',
+    'monohydrate',
+    'dihydrate',
+    'trihydrate',
+    'proxetil',
+    'oxide',
+    'tartrate',
+    'succinate',
+    'carbonate',
+    'nitrate',
+    'mesylate',
+    'tosylate',
+    'isethionate',
+    'tromethamine',
+    'meglumine',
+    'medocaril',
+    'embonate',
+    'pamoate',
+    'bromide',
   ])
-  const tokens = [...new Set(
-    (genericName || '')
-      .toLowerCase()
-      .replace(/[^a-z0-9 ]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .split(' ')
-      .filter((t) => t.length >= 4 && !SALT_STOP.has(t)),
-  )]
+  const tokens = [
+    ...new Set(
+      (genericName || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9 ]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .split(' ')
+        .filter((t) => t.length >= 4 && !SALT_STOP.has(t)),
+    ),
+  ]
   const short = tokens.slice(0, 3).join(' ')
   if (!short) return queries
   // Kenyan-market brands first — real-world packaging photos are preferred.
@@ -166,14 +200,32 @@ export async function uploadImages(
 ): Promise<{ image_url: string; thumbnail_url: string; large_url: string; medium_url: string }> {
   if (!adminSupabase) throw new Error('Supabase admin client not configured')
 
-  const safeName = `${genericName}-${dosageForm}-${strength}`.replace(/[^a-z0-9]/gi, '_').toLowerCase()
+  const safeName = `${genericName}-${dosageForm}-${strength}`
+    .replace(/[^a-z0-9]/gi, '_')
+    .toLowerCase()
   const ts = Date.now()
 
   const uploads = [
-    { path: `${genericName}/${dosageForm}/${safeName}_${ts}.webp`, buf: optimized.original, key: 'image_url' },
-    { path: `${genericName}/${dosageForm}/${safeName}_large_${ts}.webp`, buf: optimized.large, key: 'large_url' },
-    { path: `${genericName}/${dosageForm}/${safeName}_medium_${ts}.webp`, buf: optimized.medium, key: 'medium_url' },
-    { path: `${genericName}/${dosageForm}/${safeName}_thumb_${ts}.webp`, buf: optimized.thumbnail, key: 'thumbnail_url' },
+    {
+      path: `${genericName}/${dosageForm}/${safeName}_${ts}.webp`,
+      buf: optimized.original,
+      key: 'image_url',
+    },
+    {
+      path: `${genericName}/${dosageForm}/${safeName}_large_${ts}.webp`,
+      buf: optimized.large,
+      key: 'large_url',
+    },
+    {
+      path: `${genericName}/${dosageForm}/${safeName}_medium_${ts}.webp`,
+      buf: optimized.medium,
+      key: 'medium_url',
+    },
+    {
+      path: `${genericName}/${dosageForm}/${safeName}_thumb_${ts}.webp`,
+      buf: optimized.thumbnail,
+      key: 'thumbnail_url',
+    },
   ]
 
   const urls: Record<string, string> = {}
@@ -184,7 +236,9 @@ export async function uploadImages(
         .from(STORAGE_BUCKET)
         .upload(path, buf, { contentType: 'image/webp', upsert: false })
       if (error) throw error
-      const { data: { publicUrl } } = adminSupabase!.storage.from(STORAGE_BUCKET).getPublicUrl(path)
+      const {
+        data: { publicUrl },
+      } = adminSupabase!.storage.from(STORAGE_BUCKET).getPublicUrl(path)
       return { key, publicUrl }
     }),
   )
@@ -199,22 +253,25 @@ export async function uploadImages(
 }
 
 // ── Insert image record into drug_images table ─────────────────────
-export async function insertImageRecord(drugId: string, img: {
-  generic_name: string
-  dosage_form: string
-  strength: string
-  image_url: string
-  thumbnail_url: string
-  large_url: string
-  medium_url: string
-  source: string
-  license: string
-  license_url: string
-  author: string
-  page_url: string
-  hash: string
-  quality_score: number
-}): Promise<void> {
+export async function insertImageRecord(
+  drugId: string,
+  img: {
+    generic_name: string
+    dosage_form: string
+    strength: string
+    image_url: string
+    thumbnail_url: string
+    large_url: string
+    medium_url: string
+    source: string
+    license: string
+    license_url: string
+    author: string
+    page_url: string
+    hash: string
+    quality_score: number
+  },
+): Promise<void> {
   if (!adminSupabase) throw new Error('Supabase admin client not configured')
 
   const { error } = await adminSupabase.from('drug_images').insert({
@@ -463,34 +520,33 @@ export async function crawlAllMissing(): Promise<{
     coverage_percentage: 0,
   }
 
-  const { data: drugs, error: drugErr } = await adminSupabase
-    .from('drug_monographs')
-    .select('id, generic_name, name')
-    .limit(5000)
-
-  if (drugErr || !drugs) {
-    throw new Error(`Failed to fetch drugs: ${drugErr?.message}`)
-  }
-
-  const { data: existing } = await adminSupabase
-    .from('drug_images')
-    .select('hash')
-    .limit(50000)
-  const existingHashes = new Set((existing || []).map((r: any) => r.hash as string).filter(Boolean))
-
-  // Paginate past Supabase's 1000-row response cap so every existing hash is
-  // seen — otherwise a second crawl pass re-inserts the same images.
-  {
-    let from = 1000
-    for (let i = 0; i < 60; i++) {
-      const { data: more } = await adminSupabase.from('drug_images').select('hash').range(from, from + 999)
-      if (!more || more.length === 0) break
-      for (const r of more) if (r.hash) existingHashes.add(r.hash as string)
-      from += 1000
+  const fetchAll = async (table: string, cols: string): Promise<any[]> => {
+    const rows: any[] = []
+    for (let page = 0; page < 100; page++) {
+      const from = page * 1000
+      const { data, error } = await adminSupabase!
+        .from(table as any)
+        .select(cols)
+        .range(from, from + 999)
+      if (error) throw error
+      if (!data || data.length === 0) break
+      rows.push(...data)
+      if (data.length < 1000) break
     }
+    return rows
   }
 
-  const drugsToCrawl = drugs.filter((d: any) => !state.crawled_drugs.includes(d.id))
+  const drugs = await fetchAll('drug_monographs', 'id, generic_name, name')
+  const existing = await fetchAll('drug_images', 'hash')
+  const existingHashes = new Set(existing.map((r: any) => r.hash as string).filter(Boolean))
+
+  const imageRows = await fetchAll('drug_images', 'drug_id')
+  const coveredDrugs = new Set(imageRows.map((r: any) => r.drug_id as string))
+  const monographIds = new Set(drugs.map((d: any) => d.id as string))
+  const coveredCount = [...coveredDrugs].filter((id) => monographIds.has(id)).length
+  report.coverage_percentage = drugs.length ? (coveredCount / drugs.length) * 100 : 0
+
+  const drugsToCrawl = drugs.filter((d: any) => !coveredDrugs.has(d.id))
 
   for (const drug of drugsToCrawl) {
     const genericName = drug.generic_name || drug.name
@@ -508,24 +564,25 @@ export async function crawlAllMissing(): Promise<{
       report.failures.push(...stats.failures)
 
       if (stats.accepted > 0) {
-        state.crawled_drugs.push(drug.id)
+        if (!state.crawled_drugs.includes(drug.id)) state.crawled_drugs.push(drug.id)
+        state.failed_drugs = state.failed_drugs.filter((id) => id !== drug.id)
       } else {
-        state.failed_drugs.push(drug.id)
+        if (!state.failed_drugs.includes(drug.id)) state.failed_drugs.push(drug.id)
+        state.crawled_drugs = state.crawled_drugs.filter((id) => id !== drug.id)
       }
       saveState(state)
     } catch (e: any) {
       report.failures.push(`${drug.id}: ${e.message}`)
-      state.failed_drugs.push(drug.id)
+      if (!state.failed_drugs.includes(drug.id)) state.failed_drugs.push(drug.id)
+      state.crawled_drugs = state.crawled_drugs.filter((id) => id !== drug.id)
       saveState(state)
     }
   }
 
-  const { data: drugsWithImg } = await adminSupabase
-    .from('drug_images')
-    .select('drug_id')
-    .limit(10000)
-  const coveredDrugs = new Set((drugsWithImg || []).map((r: any) => r.drug_id))
-  report.coverage_percentage = drugs.length > 0 ? (coveredDrugs.size / drugs.length) * 100 : 0
+  const finalImageRows = await fetchAll('drug_images', 'drug_id')
+  const finalCovered = new Set(finalImageRows.map((r: any) => r.drug_id as string))
+  const finalCoveredCount = [...finalCovered].filter((id) => monographIds.has(id)).length
+  report.coverage_percentage = drugs.length ? (finalCoveredCount / drugs.length) * 100 : 0
 
   state.last_crawl = new Date().toISOString()
   state.run_count = state.run_count + 1

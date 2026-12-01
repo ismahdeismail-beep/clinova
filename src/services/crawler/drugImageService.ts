@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { DrugImage, CrawlStatistics } from '../../types/crawler'
+import type { DrugImage, CrawlStatistics, MissingDrug } from '../../types/crawler'
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || ''
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
@@ -83,7 +83,7 @@ export async function searchImages(query: string): Promise<DrugImage[]> {
 
 export async function getImageStats(): Promise<CrawlStatistics> {
   const client = getAdminClient()
-  if (!client) return { total_images: 0, verified_images: 0, rejected_images: 0, unique_drugs: 0, by_source: {} }
+  if (!client) return defaultStats()
 
   const { count: total, error: totalErr } = await client
     .from('drug_images')
@@ -111,18 +111,25 @@ export async function getImageStats(): Promise<CrawlStatistics> {
   }
 
   const drugData = await fetchAllRows(client, 'drug_images', 'drug_id')
-  const uniqueDrugs = new Set(drugData.map((r: any) => r.drug_id)).size
+  const drugsWithImages = new Set(drugData.map((r: any) => r.drug_id))
+  const monographs = await fetchAllRows(client, 'drug_monographs', 'id, name, generic_name')
+  const missing = monographs.filter((d: any) => !drugsWithImages.has(d.id))
 
   return {
     total_images: total || 0,
     verified_images: verified || 0,
     rejected_images: rejected || 0,
-    unique_drugs: uniqueDrugs,
+    unique_drugs: drugsWithImages.size,
+    total_monographs: monographs.length,
+    missing_count: missing.length,
+    coverage_percentage: monographs.length
+      ? ((monographs.length - missing.length) / monographs.length) * 100
+      : 0,
     by_source: bySource,
   }
 }
 
-export async function getMissingDrugs(): Promise<string[]> {
+export async function getMissingDrugs(): Promise<MissingDrug[]> {
   const client = getAdminClient()
   if (!client) return []
 
@@ -132,12 +139,12 @@ export async function getMissingDrugs(): Promise<string[]> {
   const drugsWithImages = new Set(imageDrugs.map((r: any) => r.drug_id))
   return allDrugs
     .filter((d: any) => !drugsWithImages.has(d.id))
-    .map((d: any) => d.generic_name || d.name || d.id)
+    .map((d: any) => ({ id: d.id as string, name: (d.generic_name || d.name || d.id) as string }))
 }
 
 // PostgREST caps a single request at 1000 rows — page through the table so
-// counts and sets cover the full dataset (3525+ image rows, 1072 monographs).
-async function fetchAllRows(
+// counts and sets cover every row, not just the first page.
+export async function fetchAllRows(
   client: SupabaseClient,
   table: string,
   cols: string,
@@ -146,7 +153,10 @@ async function fetchAllRows(
   const rows: any[] = []
   let from = 0
   for (let i = 0; i < 100; i++) {
-    const { data, error } = await client.from(table as any).select(cols).range(from, from + step - 1)
+    const { data, error } = await client
+      .from(table as any)
+      .select(cols)
+      .range(from, from + step - 1)
     if (error) throw error
     if (!data || data.length === 0) break
     rows.push(...data)
@@ -159,23 +169,26 @@ async function fetchAllRows(
 export async function verifyImage(id: string): Promise<boolean> {
   const client = getAdminClient()
   if (!client) return false
-  const { error } = await client
-    .from('drug_images')
-    .update({ verified: true })
-    .eq('id', id)
+  const { error } = await client.from('drug_images').update({ verified: true }).eq('id', id)
   return !error
 }
 
 export async function deleteImage(id: string): Promise<boolean> {
   const client = getAdminClient()
   if (!client) return false
-  const { error } = await client
-    .from('drug_images')
-    .delete()
-    .eq('id', id)
+  const { error } = await client.from('drug_images').delete().eq('id', id)
   return !error
 }
 
 function defaultStats(): CrawlStatistics {
-  return { total_images: 0, verified_images: 0, rejected_images: 0, unique_drugs: 0, by_source: {} }
+  return {
+    total_images: 0,
+    verified_images: 0,
+    rejected_images: 0,
+    unique_drugs: 0,
+    total_monographs: 0,
+    missing_count: 0,
+    coverage_percentage: 0,
+    by_source: {},
+  }
 }

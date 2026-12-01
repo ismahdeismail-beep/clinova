@@ -16,7 +16,10 @@ async function fetchAll(table: string, cols: string): Promise<any[]> {
   const all: any[] = []
   let from = 0
   for (let i = 0; i < 60; i++) {
-    const { data, error } = await admin.from(table as any).select(cols).range(from, from + 999)
+    const { data, error } = await admin
+      .from(table as any)
+      .select(cols)
+      .range(from, from + 999)
     if (error) throw error
     if (!data || data.length === 0) break
     all.push(...data)
@@ -46,13 +49,19 @@ async function main() {
     if (done.has(d.id)) continue
     try {
       const stats = await crawlDrug(d.id, name, undefined, '', new Set(), 0)
-      ok++
-      console.log(`[ok] ${name}: found=${stats.found} accepted=${stats.accepted} rejected=${stats.rejected} failures=${stats.failures.length}`)
+      if (stats.accepted > 0) {
+        ok++
+        done.add(d.id)
+      } else {
+        failed++
+      }
+      console.log(
+        `[${stats.accepted > 0 ? 'ok' : 'none'}] ${name}: found=${stats.found} accepted=${stats.accepted} rejected=${stats.rejected} failures=${stats.failures.length}`,
+      )
     } catch (e: any) {
       failed++
       console.log(`[err] ${name}: ${e.message}`)
     }
-    done.add(d.id)
     fs.writeFileSync(STATE_FILE, JSON.stringify({ done: [...done] }, null, 2))
   }
   console.log(`\n[done] ok=${ok} failed=${failed} total_done=${done.size}`)

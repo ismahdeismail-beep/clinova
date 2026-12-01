@@ -283,6 +283,8 @@ export default function DrugIndexScreen() {
   const [monograph, setMonograph] = useState<string | null>(null)
   const [monographKey, setMonographKey] = useState<string>('')
   const [currentMonographId, setCurrentMonographId] = useState<string | null>(null)
+  const [currentThumbnail, setCurrentThumbnail] = useState<string | null>(null)
+  const monographRequestRef = useRef(0)
   const [selectedDrugName, setSelectedDrugName] = useState<string | null>(null)
 
   // Alpha filter + recent search state
@@ -362,11 +364,13 @@ export default function DrugIndexScreen() {
   // owner layer, otherwise the popstate handler would close the parent too.
   const closeView = useCallback(
     (popHistory = true) => {
+      monographRequestRef.current++
       const closingMonograph = !!monograph
       const closingResults = !monograph && !!searchResults
       if (closingMonograph) {
         setMonograph(null)
         setCurrentMonographId(null)
+        setCurrentThumbnail(null)
         setMonographKey('')
         setSelectedDrugName(null)
         setNeedsAi(false)
@@ -451,12 +455,14 @@ export default function DrugIndexScreen() {
     !BOILERPLATE_CORE.test(m.pharmacokinetics.trim())
 
   const openSeeded = async (m: DrugMonograph) => {
+    const requestId = ++monographRequestRef.current
     setSuggestions([])
     let full = m
     try {
       // The browse grid ships lightweight rows (no mechanism/ADME). Fetch the
       // full row so opened monographs always render the enriched sections.
       const detailed = await DrugMonographService.getById(m.id)
+      if (requestId !== monographRequestRef.current) return
       if (detailed) full = detailed
     } catch {
       // Keep the light copy if the detail fetch fails.
@@ -464,6 +470,7 @@ export default function DrugIndexScreen() {
     setMonograph(monographToMarkdown(full))
     setMonographKey((full.name || full.generic_name || '').toLowerCase())
     setCurrentMonographId(full.id)
+    setCurrentThumbnail(full.thumbnail_url || null)
     setSelectedDrugName(full.name || full.generic_name || null)
     setNeedsAi(!hasEnrichedContent(full))
     setError(null)
@@ -472,28 +479,38 @@ export default function DrugIndexScreen() {
   const generateWithAi = async (query: string, categoryName?: string) => {
     const q = (query || categoryName || '').trim()
     if (!q) return
+    const requestId = ++monographRequestRef.current
     setIsLoading(true)
     setError(null)
     setMonograph(null)
     setCurrentMonographId(null)
+    setCurrentThumbnail(null)
     setMonographKey('')
     setSelectedDrugName(q || categoryName || null)
     setNeedsAi(false)
     try {
       const entry = await getMonographCached(q, categoryName)
+      if (requestId !== monographRequestRef.current) return
       setMonograph(entry.content)
       setMonographKey(entry.key)
+      setCurrentThumbnail(entry.thumbnailUrl || null)
+      setCurrentMonographId(entry.drugId || null)
       try {
         const m = await DrugMonographService.getByName(q)
-        if (m) setCurrentMonographId(m.id)
+        if (requestId !== monographRequestRef.current) return
+        if (m) {
+          setCurrentMonographId(m.id)
+          setCurrentThumbnail((prev) => prev || m.thumbnail_url || null)
+        }
       } catch {
         // Optional id enrichment — ignore failures
       }
     } catch (err: any) {
+      if (requestId !== monographRequestRef.current) return
       console.error(err)
       setError(err.message || 'An error occurred while generating the drug profile.')
     } finally {
-      setIsLoading(false)
+      if (requestId === monographRequestRef.current) setIsLoading(false)
     }
   }
 
@@ -522,10 +539,12 @@ export default function DrugIndexScreen() {
   const runSearch = async (query: string) => {
     const q = query.trim()
     if (!q) return
+    monographRequestRef.current++
     setIsLoading(true)
     setError(null)
     setMonograph(null)
     setCurrentMonographId(null)
+    setCurrentThumbnail(null)
     setMonographKey('')
     setSelectedDrugName(null)
     setNeedsAi(false)
@@ -816,6 +835,7 @@ export default function DrugIndexScreen() {
                   )?.drug_class
                 }
                 drugId={currentMonographId || undefined}
+                thumbnailUrl={currentThumbnail || undefined}
                 isSeeded={!!currentMonographId}
                 onBack={() => closeView()}
                 onPin={handlePinForOffline}

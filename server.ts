@@ -38,7 +38,7 @@ import {
 import webpush from 'web-push';
 import * as Sentry from '@sentry/node';
 import { getImagesForDrug, searchImages, getImageStats, getMissingDrugs, verifyImage, deleteImage } from './src/services/crawler/drugImageService.js';
-import { getCrawlStatus, triggerCrawl, getCrawlReport } from './src/services/crawler/schedulerService.js';
+import { getLiveCrawlStatus, triggerCrawl, getCrawlReport } from './src/services/crawler/schedulerService.js';
 
 const app = express();
 const PORT = 3000;
@@ -2610,7 +2610,7 @@ app.get('/api/admin/images/missing', async (_req, res) => {
 // GET /api/admin/images/schedule - Crawl schedule status
 app.get('/api/admin/images/schedule', async (_req, res) => {
   try {
-    const status = getCrawlStatus();
+    const status = await getLiveCrawlStatus();
     res.json({ ok: true, data: status });
   } catch (e: any) {
     res.status(500).json({ error: e.message });

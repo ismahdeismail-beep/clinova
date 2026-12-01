@@ -1,81 +1,85 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { Loader2, ImageOff, WifiOff } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { Loader2, ImageOff, WifiOff } from 'lucide-react'
 import {
   cacheDrugImages,
   cleanupImageCache,
   getCachedDrugImages,
   getCachedDrugImagesByGeneric,
   type CachedDrugImage,
-} from '../lib/localDb';
-import { DrugIcon } from './DrugIcon';
+} from '../lib/localDb'
+import { DrugIcon } from './DrugIcon'
 
 interface DrugImage {
-  id: string;
-  drug_id: string;
-  generic_name: string;
-  dosage_form: string;
-  strength: string;
-  image_url: string;
-  thumbnail_url: string;
-  large_url: string;
-  medium_url: string;
-  source: string;
-  license: string;
-  author: string;
-  page_url: string;
-  verified: boolean;
-  quality_score: number;
-  blobUrl?: string;
-  fullBlobUrl?: string;
-  fromCache?: boolean;
+  id: string
+  drug_id: string
+  generic_name: string
+  dosage_form: string
+  strength: string
+  image_url: string
+  thumbnail_url: string
+  large_url: string
+  medium_url: string
+  source: string
+  license: string
+  author: string
+  page_url: string
+  verified: boolean
+  quality_score: number
+  blobUrl?: string
+  fullBlobUrl?: string
+  fromCache?: boolean
 }
 
 interface MedicineImageGalleryProps {
-  drugId: string;
-  genericName: string;
-  dosageForms?: string[];
+  drugId: string
+  genericName: string
+  dosageForms?: string[]
 }
 
 function toBlobUrl(blob: Blob | undefined): string | undefined {
-  if (!blob) return undefined;
+  if (!blob) return undefined
   try {
-    return URL.createObjectURL(blob);
+    return URL.createObjectURL(blob)
   } catch {
-    return undefined;
+    return undefined
   }
 }
 
-export function MedicineImageGallery({ drugId, genericName, dosageForms }: MedicineImageGalleryProps) {
-  const [images, setImages] = useState<DrugImage[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [offlineMode, setOfflineMode] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<DrugImage | null>(null);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<string | null>(null);
-  const [failedIds, setFailedIds] = useState<Set<string>>(new Set());
-  const [failedFullIds, setFailedFullIds] = useState<Set<string>>(new Set());
-  const blobUrlsRef = useRef<string[]>([]);
+export function MedicineImageGallery({
+  drugId,
+  genericName,
+  dosageForms,
+}: MedicineImageGalleryProps) {
+  const [images, setImages] = useState<DrugImage[]>([])
+  const [loading, setLoading] = useState(true)
+  const [offlineMode, setOfflineMode] = useState(false)
+  const [selectedImage, setSelectedImage] = useState<DrugImage | null>(null)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<string | null>(null)
+  const [failedIds, setFailedIds] = useState<Set<string>>(new Set())
+  const [failedFullIds, setFailedFullIds] = useState<Set<string>>(new Set())
+  const blobUrlsRef = useRef<string[]>([])
 
   // Reset broken-image markers whenever a new image set arrives.
   useEffect(() => {
-    setFailedIds(new Set());
-    setFailedFullIds(new Set());
-  }, [images]);
+    setFailedIds(new Set())
+    setFailedFullIds(new Set())
+  }, [images])
 
   useEffect(() => {
     return () => {
-      blobUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-      blobUrlsRef.current = [];
-    };
-  }, []);
+      blobUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+      blobUrlsRef.current = []
+    }
+  }, [])
 
   const fromCache = useCallback((cached: CachedDrugImage[]): DrugImage[] => {
-    const created: string[] = [];
+    const created: string[] = []
     const mapped: DrugImage[] = cached.map((img) => {
-      const thumbUrl = toBlobUrl(img.thumbBlob);
-      const fullUrl = toBlobUrl(img.fullBlob);
-      if (thumbUrl) created.push(thumbUrl);
-      if (fullUrl) created.push(fullUrl);
+      const thumbUrl = toBlobUrl(img.thumbBlob)
+      const fullUrl = toBlobUrl(img.fullBlob)
+      if (thumbUrl) created.push(thumbUrl)
+      if (fullUrl) created.push(fullUrl)
       return {
         id: img.id,
         drug_id: img.drugId,
@@ -95,92 +99,103 @@ export function MedicineImageGallery({ drugId, genericName, dosageForms }: Medic
         blobUrl: thumbUrl || img.thumbnailUrl,
         fullBlobUrl: fullUrl,
         fromCache: true,
-      };
-    });
-    blobUrlsRef.current = created;
-    return mapped;
-  }, []);
+      }
+    })
+    blobUrlsRef.current = created
+    return mapped
+  }, [])
 
   const fetchImages = useCallback(async () => {
     try {
-      const online = navigator.onLine !== false;
-      let results: DrugImage[] = [];
-      let apiError = false;
+      const online = navigator.onLine !== false
+      let results: DrugImage[] = []
+      let apiError = false
 
       if (online) {
         try {
           if (drugId) {
-            const res = await fetch(`/api/drugs/${drugId}/images`);
-            const data = await res.json();
-            if (data.ok) results = data.data || [];
-            else apiError = true;
-          } else if (genericName) {
-            const res = await fetch(`/api/images/search?q=${encodeURIComponent(genericName)}`);
-            const data = await res.json();
-            if (data.ok) results = data.data || [];
-            else apiError = true;
+            const res = await fetch(`/api/drugs/${drugId}/images`)
+            const data = await res.json()
+            if (data.ok) results = data.data || []
+            else apiError = true
+          }
+          if (results.length === 0 && genericName) {
+            const res = await fetch(`/api/images/search?q=${encodeURIComponent(genericName)}`)
+            const data = await res.json()
+            if (data.ok) results = data.data || []
+            else apiError = true
           }
         } catch (err) {
-          console.warn('Failed to fetch drug images from API:', err);
-          apiError = true;
+          console.warn('Failed to fetch drug images from API:', err)
+          apiError = true
         }
       }
 
+      const seen = new Set<string>()
+      results = results.filter((img) => {
+        if (!img.id || seen.has(img.id)) return false
+        seen.add(img.id)
+        return true
+      })
+
       if (results.length > 0) {
-        setImages(results);
-        setOfflineMode(false);
+        setImages(results)
+        setOfflineMode(false)
         // Auto-cache viewed images so they are available offline later.
-        const cacheKey = drugId || results[0]?.drug_id || '';
+        const cacheKey = drugId || results[0]?.drug_id || ''
         if (cacheKey) {
           cacheDrugImages(cacheKey, results, false)
             .then(() => cleanupImageCache(400))
-            .catch(() => {});
+            .catch(() => {})
         }
-        return;
+        return
       }
 
-      if (!online || apiError) {
-        // Offline / API unreachable: fall back to the local IndexedDB blob cache.
-        const cached = drugId
-          ? await getCachedDrugImages(drugId)
-          : await getCachedDrugImagesByGeneric(genericName);
-        if (cached.length > 0) {
-          setImages(fromCache(cached));
-          setOfflineMode(true);
-          return;
-        }
+      let cached: CachedDrugImage[] = []
+      if (drugId) cached = await getCachedDrugImages(drugId)
+      if (cached.length === 0 && genericName) {
+        cached = await getCachedDrugImagesByGeneric(genericName)
+      }
+      if (cached.length > 0) {
+        setImages(fromCache(cached))
+        setOfflineMode(!online || apiError)
+        return
       }
 
-      setImages([]);
+      setImages([])
     } catch (err) {
-      console.error('Failed to load drug images:', err);
+      console.error('Failed to load drug images:', err)
       try {
-        const cached = drugId
-          ? await getCachedDrugImages(drugId)
-          : await getCachedDrugImagesByGeneric(genericName);
+        let cached: CachedDrugImage[] = []
+        if (drugId) cached = await getCachedDrugImages(drugId)
+        if (cached.length === 0 && genericName) {
+          cached = await getCachedDrugImagesByGeneric(genericName)
+        }
         if (cached.length > 0) {
-          setImages(fromCache(cached));
-          setOfflineMode(true);
+          setImages(fromCache(cached))
+          setOfflineMode(true)
+        } else {
+          setImages([])
         }
       } catch {
-        setImages([]);
+        setImages([])
       }
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  }, [drugId, genericName, fromCache]);
+  }, [drugId, genericName, fromCache])
 
   useEffect(() => {
-    setLoading(true);
-    fetchImages();
-  }, [fetchImages]);
+    setLoading(true)
+    fetchImages()
+  }, [fetchImages])
 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
         <Loader2 className="w-8 h-8 animate-spin text-[var(--primary)]" />
       </div>
-    );
+    )
   }
 
   if (images.length === 0) {
@@ -195,7 +210,7 @@ export function MedicineImageGallery({ drugId, genericName, dosageForms }: Medic
           No licensed images found for {genericName}. Administrators can upload verified images.
         </p>
       </div>
-    );
+    )
   }
 
   return (
@@ -210,7 +225,9 @@ export function MedicineImageGallery({ drugId, genericName, dosageForms }: Medic
             </span>
           )}
         </div>
-        <span className="text-xs text-[var(--text-muted)]">{images.length} image{images.length !== 1 ? 's' : ''}</span>
+        <span className="text-xs text-[var(--text-muted)]">
+          {images.length} image{images.length !== 1 ? 's' : ''}
+        </span>
       </div>
 
       {dosageForms && dosageForms.length > 0 && (
@@ -245,22 +262,26 @@ export function MedicineImageGallery({ drugId, genericName, dosageForms }: Medic
         {images.map((img) => (
           <button
             key={img.id}
-            onClick={() => { setSelectedImage(img); setLightboxOpen(true); }}
+            onClick={() => {
+              setSelectedImage(img)
+              setLightboxOpen(true)
+            }}
             className="group relative aspect-square bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden hover:border-[var(--primary)] transition-all cursor-pointer"
           >
-            {(img.blobUrl || img.thumbnail_url || img.large_url || img.medium_url) && !failedFullIds.has(img.id) ? (
+            {(img.blobUrl || img.thumbnail_url || img.large_url || img.medium_url) &&
+            !failedFullIds.has(img.id) ? (
               <img
                 src={
                   !failedIds.has(img.id)
-                    ? (img.blobUrl || img.thumbnail_url)
-                    : (img.large_url || img.medium_url || img.blobUrl || img.thumbnail_url)
+                    ? img.blobUrl || img.thumbnail_url
+                    : img.large_url || img.medium_url || img.blobUrl || img.thumbnail_url
                 }
                 alt={`${img.generic_name} ${img.dosage_form}`}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 loading="lazy"
                 onError={() => {
-                  if (!failedIds.has(img.id)) setFailedIds(prev => new Set(prev).add(img.id))
-                  else setFailedFullIds(prev => new Set(prev).add(img.id))
+                  if (!failedIds.has(img.id)) setFailedIds((prev) => new Set(prev).add(img.id))
+                  else setFailedFullIds((prev) => new Set(prev).add(img.id))
                 }}
               />
             ) : (
@@ -289,20 +310,34 @@ export function MedicineImageGallery({ drugId, genericName, dosageForms }: Medic
             ✕
           </button>
           <img
-            src={selectedImage.fullBlobUrl || selectedImage.image_url || selectedImage.large_url || selectedImage.thumbnail_url || selectedImage.blobUrl}
+            src={
+              selectedImage.fullBlobUrl ||
+              selectedImage.image_url ||
+              selectedImage.large_url ||
+              selectedImage.thumbnail_url ||
+              selectedImage.blobUrl
+            }
             alt={`${selectedImage.generic_name} ${selectedImage.dosage_form}`}
             className="max-w-full max-h-[90vh] object-contain rounded-xl"
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            onError={(e) => {
+              e.currentTarget.style.display = 'none'
+            }}
           />
           <div className="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-sm rounded-xl p-4 text-white">
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-semibold text-sm">{selectedImage.generic_name}</p>
-                <p className="text-xs text-white/70">{selectedImage.dosage_form} {selectedImage.strength}</p>
+                <p className="text-xs text-white/70">
+                  {selectedImage.dosage_form} {selectedImage.strength}
+                </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] bg-white/10 px-2 py-1 rounded">{selectedImage.source}</span>
-                <span className="text-[10px] bg-white/10 px-2 py-1 rounded">{selectedImage.license}</span>
+                <span className="text-[10px] bg-white/10 px-2 py-1 rounded">
+                  {selectedImage.source}
+                </span>
+                <span className="text-[10px] bg-white/10 px-2 py-1 rounded">
+                  {selectedImage.license}
+                </span>
               </div>
             </div>
             {selectedImage.author && (
@@ -323,5 +358,5 @@ export function MedicineImageGallery({ drugId, genericName, dosageForms }: Medic
         </div>
       )}
     </div>
-  );
+  )
 }
